@@ -1,0 +1,15 @@
+name: Verificar a simulação
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Executar os cenários de FTP, Web e SMB
+        run: python3 simular.py
+      - name: Executar os testes automatizados
+        run: python3 -m unittest -v

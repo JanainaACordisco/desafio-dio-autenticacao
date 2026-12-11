@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulação de autenticação | DIO</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f8;color:#102943;font:16px/1.55 system-ui,sans-serif}main{max-width:850px;margin:auto;padding:3rem 1.25rem}h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.1;margin:.4rem 0}p{color:#425970}.painel{margin:2rem 0;padding:1.5rem;background:white;border:1px solid #d7e2eb;border-radius:16px}button,select{font:inherit;padding:.5rem .8rem;border:1px solid #566f84;border-radius:8px;background:white;color:inherit}button:enabled{cursor:pointer}button:disabled{opacity:.5}.acao{background:#075379;color:white}table{width:100%;border-collapse:collapse;margin-top:1rem;text-align:left;font-size:.92rem}th,td{padding:.55rem;border-bottom:1px solid #d7e2eb}.alerta{background:#fff1cd}.restricao{background:#ffe6e6}.sucesso{background:#dff5ed}label{display:inline-block;margin-bottom:.55rem}.acoes{display:flex;gap:.5rem;flex-wrap:wrap}progress{width:100%;accent-color:#075379}.tabela{overflow:auto}
+</style>
+<main>
+<p>Projeto DIO · Janaina Alvarenga Cordisco</p>
+<h1>Simulação de autenticação</h1>
+<p>Veja, tentativa por tentativa, como os controles respondem a eventos fictícios em FTP, Web e SMB.</p>
+<section class="painel">
+<label for="servico">Cenário</label>
+<select id="servico"><option>FTP</option><option>Web</option><option>SMB</option></select>
+<p id="objetivo"></p>
+<div class="acoes"><button class="acao" id="avancar">Próxima tentativa</button><button id="reproduzir">Reproduzir</button><button id="reiniciar">Reiniciar</button></div>
+<p id="status" aria-live="polite"></p>
+<progress id="progresso" aria-label="Progresso do cenário"></progress>
+<div class="tabela"><table><thead><tr><th>Tempo</th><th>Conta</th><th>Entrada</th><th>Decisão</th></tr></thead><tbody id="eventos"></tbody></table></div>
+</section>
+<p>Janela de 60 segundos. As decisões são previamente definidas para ilustrar os cenários do simulador Python. Os botões não enviam requisições de rede.</p>
+</main>
+<script>
+const cenarios={
+ FTP:{objetivo:'Acompanhe a restrição temporária e a liberação quando a janela expira.',linhas:[[0,'a','falha','Falha'],[5,'a','falha','Falha'],[10,'a','falha','Falha'],[15,'a','sucesso','Restrição temporária','restricao'],[75,'a','sucesso','Sucesso','sucesso']]},
+ Web:{objetivo:'Veja o limite por conta entrar em ação na quarta tentativa.',linhas:[[0,'b','falha','Falha'],[1,'b','falha','Falha'],[2,'b','falha','Falha'],[3,'b','falha','Restrição temporária','restricao']]},
+ SMB:{objetivo:'Veja a terceira conta distinta da mesma origem disparar um alerta.',linhas:[[0,'a','falha','Falha'],[5,'b','falha','Falha'],[10,'c','falha','Alerta de múltiplas contas','alerta']]}
+};
+const el=(id)=>document.getElementById(id);
+const servico=el('servico'), avancar=el('avancar'), reproduzir=el('reproduzir');
+let passo=0, intervalo=null;
+function parar(){clearInterval(intervalo);intervalo=null;reproduzir.textContent='Reproduzir';}
+function mostrar(){
+ const cenario=cenarios[servico.value];
+ el('objetivo').textContent=cenario.objetivo;
+ el('progresso').max=cenario.linhas.length;
+ el('progresso').value=passo;
+ el('status').textContent=passo+' de '+cenario.linhas.length+' tentativas exibidas.';
+ el('eventos').replaceChildren();
+ for(const [tempo,conta,entrada,decisao,classe] of cenario.linhas.slice(0,passo)){
+  const linha=el('eventos').insertRow();
+  linha.className=classe||'';
+  for(const valor of [tempo+' s','conta-'+conta,entrada,decisao]) linha.insertCell().textContent=valor;
+ }
+ avancar.disabled=passo===cenario.linhas.length;
+ if(avancar.disabled) parar();
+ reproduzir.disabled=avancar.disabled;
+}
+function proximo(){if(passo<cenarios[servico.value].linhas.length) passo++;mostrar();}
+function reiniciar(){parar();passo=0;mostrar();}
+servico.addEventListener('change',reiniciar);
+el('reiniciar').addEventListener('click',reiniciar);
+avancar.addEventListener('click',proximo);
+reproduzir.addEventListener('click',()=>{
+ if(intervalo!==null){parar();return;}
+ reproduzir.textContent='Pausar';intervalo=setInterval(proximo,800);proximo();
+});
+mostrar();
+</script>
+</html>
+
